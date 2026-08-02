@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Crawlspace — Attack Surface Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A0D12; --bg-alt:#0D1119; --surface:#12161F; --surface-hover:#161B26;
+    --border:#232B38; --border-hover:#3D4A60;
+    --text:#E7ECF3; --text-muted:#8B96AA; --text-faint:#5B6577;
+    --accent:#FFB300; --accent-dim:#B98200; --accent-soft:rgba(255,179,0,0.10); --accent-soft-strong:rgba(255,179,0,0.18);
+    --radius:10px;
+    --mono:'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    --display:'Space Mono', var(--mono);
+    --sans:'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); line-height:1.5; -webkit-font-smoothing:antialiased;}
+  a{color:inherit;}
+  button{font-family:inherit;}
+  *:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:4px;}
+  ::selection{background:var(--accent-soft-strong); color:var(--text);}
+  .wrap{max-width:1220px; margin:0 auto; padding:0 24px;}
+  .hidden{display:none !important;}
+
+  header.topbar{border-bottom:1px solid var(--border); background:linear-gradient(180deg, var(--bg-alt), var(--bg));}
+  .topbar-inner{display:flex; align-items:center; justify-content:space-between; padding:18px 24px;}
+  .brand{display:flex; align-items:center; gap:10px; font-family:var(--display); font-weight:700; font-size:16px; letter-spacing:0.02em;}
+  .brand-dot{width:8px; height:8px; border-radius:50%; background:var(--accent); box-shadow:0 0 8px 1px var(--accent-soft-strong);}
+  .topbar-note{font-size:12px; color:var(--text-faint); font-family:var(--mono);}
+
+  .hero{position:relative; padding:56px 24px 36px; overflow:hidden; border-bottom:1px solid var(--border);}
+  .beacon-line{position:absolute; top:0; left:-40%; width:40%; height:100%; background:linear-gradient(90deg, transparent, var(--accent-soft-strong), transparent); animation:sweep 2.2s ease-out 0.2s 1; pointer-events:none;}
+  @keyframes sweep{from{transform:translateX(0%); opacity:0;} 10%{opacity:1;} to{transform:translateX(340%); opacity:0;}}
+  .eyebrow{font-family:var(--mono); font-size:12px; letter-spacing:0.14em; text-transform:uppercase; color:var(--accent); margin:0 0 14px;}
+  h1.hero-title{font-family:var(--display); font-weight:700; font-size:clamp(34px, 5.6vw, 52px); margin:0 0 14px; letter-spacing:-0.01em;}
+  .hero-sub{max-width:680px; color:var(--text-muted); font-size:15.5px; margin:0 0 28px;}
+
+  .console{max-width:820px; border:1px solid var(--border); background:var(--surface); border-radius:var(--radius); padding:16px;}
+  .console-row{display:flex; align-items:center; gap:10px; background:var(--bg-alt); border:1px solid var(--border); border-radius:8px; padding:12px 14px; transition:border-color 0.15s ease;}
+  .console-row.input-error{border-color:#E05B5B;}
+  .console-prefix{font-family:var(--mono); color:var(--accent); font-size:14px; white-space:nowrap;}
+  #domainInput{flex:1; background:transparent; border:none; color:var(--text); font-family:var(--mono); font-size:14px; outline:none; min-width:0;}
+  #domainInput::placeholder{color:var(--text-faint);}
+  .console-meta{display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:12px;}
+  .console-controls{display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
+  .pill-row{display:flex; gap:6px; flex-wrap:wrap;}
+  .pill-btn{font-family:var(--mono); font-size:11.5px; padding:6px 11px; border-radius:999px; border:1px solid var(--border); background:transparent; color:var(--text-muted); cursor:pointer; transition:all 0.15s ease; white-space:nowrap;}
+  .pill-btn:hover{border-color:var(--border-hover); color:var(--text);}
+  .pill-btn.active{background:var(--accent-soft); border-color:var(--accent-dim); color:var(--accent);}
+  .maxtabs{display:flex; align-items:center; gap:6px; font-family:var(--mono); font-size:11.5px; color:var(--text-faint);}
+  .maxtabs input{width:44px; background:var(--bg-alt); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:4px 6px; font-family:var(--mono); font-size:12px;}
+  .authorized-note{font-size:12px; color:var(--text-faint); max-width:320px;}
+  .scope-hint{font-size:11px; color:var(--text-faint); margin-top:8px; font-family:var(--mono);}
+
+  .stats-bar{font-family:var(--mono); font-size:12px; color:var(--text-faint); padding:14px 24px; border-bottom:1px solid var(--border); background:var(--bg-alt);}
+  .stats-bar b{color:var(--text-muted); font-weight:500;}
+
+  .focus-bar, .tech-inline{display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:12px 24px; border-bottom:1px solid var(--border);}
+  .focus-bar span.label, .tech-inline span.label{font-family:var(--mono); font-size:11px; color:var(--text-faint); margin-right:2px;}
+
+  .export-bar{display:flex; align-items:center; gap:8px; padding:12px 24px; border-bottom:1px solid var(--border); flex-wrap:wrap;}
+  .export-bar span.label{font-family:var(--mono); font-size:11px; color:var(--text-faint); margin-right:2px;}
+  .export-btn{font-family:var(--mono); font-size:11.5px; padding:6px 11px; border-radius:7px; border:1px solid var(--border); background:var(--bg-alt); color:var(--text-muted); cursor:pointer;}
+  .export-btn:hover{border-color:var(--border-hover); color:var(--text);}
+  .export-feedback{font-family:var(--mono); font-size:11px; color:var(--accent); opacity:0; transition:opacity 0.2s ease;}
+
+  main{padding:36px 24px 80px;}
+  .group{margin-bottom:44px;}
+  .group-head{display:flex; align-items:center; gap:12px; margin-bottom:16px; padding-bottom:10px; border-bottom:1px solid var(--border); flex-wrap:wrap;}
+  .group-index{font-family:var(--mono); font-size:12px; color:var(--text-faint);}
+  .group-icon{color:var(--accent); display:flex;}
+  .group-icon svg{width:16px; height:16px;}
+  .group-title{font-family:var(--display); font-size:17px; font-weight:700; margin:0;}
+  .group-note{font-size:12.5px; color:var(--text-faint);}
+  .group-actions{display:flex; align-items:center; gap:6px; margin-left:auto;}
+  .group-actions button{font-family:var(--mono); font-size:10.5px; background:none; border:1px solid var(--border); color:var(--text-muted); padding:4px 9px; border-radius:6px; cursor:pointer;}
+  .group-actions button:hover{border-color:var(--border-hover); color:var(--text);}
+  .group-feedback{font-family:var(--mono); font-size:10.5px; color:var(--accent); opacity:0; transition:opacity 0.2s ease;}
+  .tech-placeholder{font-size:13px; color:var(--text-faint); font-family:var(--mono); padding:20px 0;}
+
+  .card-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px;}
+
+  .card{border:1px solid var(--border); background:var(--surface); border-radius:var(--radius); transition:border-color 0.15s ease, background 0.15s ease;}
+  .card:hover{border-color:var(--border-hover); background:var(--surface-hover);}
+  .card-head{width:100%; display:flex; align-items:flex-start; gap:12px; padding:16px; background:transparent; border:none; color:inherit; text-align:left; cursor:pointer;}
+  .card-icon{flex-shrink:0; width:30px; height:30px; border-radius:8px; background:var(--accent-soft); color:var(--accent); display:flex; align-items:center; justify-content:center;}
+  .card-icon svg{width:16px; height:16px;}
+  .card-body{flex:1; min-width:0;}
+  .card-title-row{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:5px;}
+  .card-title{font-size:14.5px; font-weight:600;}
+  .tag-pill{font-family:var(--mono); font-size:10.5px; color:var(--text-faint); border:1px solid var(--border); border-radius:5px; padding:1px 6px;}
+  .card-desc{font-size:13px; color:var(--text-muted); margin:0 0 6px;}
+  .meta-line{font-family:var(--mono); font-size:11px; color:var(--text-faint);}
+  .meta-line .p-high{color:var(--accent);}
+  .card-count{font-family:var(--mono); font-size:11px; color:var(--text-faint); margin-top:4px;}
+  .card-side{display:flex; flex-direction:column; align-items:center; gap:6px; flex-shrink:0;}
+  .fav-btn{background:none; border:none; color:var(--text-faint); cursor:pointer; font-size:15px; line-height:1; padding:2px;}
+  .fav-btn.active{color:var(--accent);}
+  .remove-btn{background:none; border:none; color:var(--text-faint); cursor:pointer; font-size:15px; line-height:1; padding:2px;}
+  .remove-btn:hover{color:#E05B5B;}
+  .chevron{width:16px; height:16px; color:var(--text-faint); transition:transform 0.15s ease;}
+  .card.expanded .chevron{transform:rotate(180deg);}
+
+  .card-panel{display:none; padding:0 16px 16px 58px;}
+  .card.expanded .card-panel{display:block;}
+  .panel-label{font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-faint); margin:12px 0 6px;}
+  .panel-label:first-child{margin-top:0;}
+  .indicator-row{display:flex; flex-wrap:wrap; gap:6px;}
+  .indicator-chip{font-family:var(--mono); font-size:10.5px; color:var(--text-faint); background:var(--bg-alt); border:1px solid var(--border); border-radius:5px; padding:2px 7px;}
+  .checklist{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px;}
+  .checklist li{display:flex; align-items:flex-start; gap:8px; font-size:12.5px; color:var(--text-muted);}
+  .checklist input[type=checkbox]{margin-top:3px; accent-color:var(--accent); flex-shrink:0;}
+  .checklist li.checked span{text-decoration:line-through; color:var(--text-faint);}
+  .chip-list{display:flex; flex-wrap:wrap; gap:6px;}
+  .chip{font-family:var(--mono); font-size:11.5px; color:var(--text-muted); background:var(--bg-alt); border:1px solid var(--border); border-radius:6px; padding:5px 8px; cursor:pointer; text-align:left; transition:all 0.12s ease;}
+  .chip:hover{border-color:var(--accent-dim); color:var(--accent); background:var(--accent-soft);}
+  .card-actions{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;}
+  .btn{font-family:var(--mono); font-size:12px; padding:7px 12px; border-radius:7px; border:1px solid var(--border); background:var(--bg-alt); color:var(--text); cursor:pointer; transition:all 0.15s ease;}
+  .btn:hover{border-color:var(--border-hover);}
+  .btn-primary{border-color:var(--accent-dim); background:var(--accent-soft); color:var(--accent);}
+  .btn-primary:hover{background:var(--accent-soft-strong);}
+  .btn-feedback{font-size:11px; color:var(--accent); font-family:var(--mono);}
+
+  .add-card{border:1px dashed var(--border-hover); display:flex; align-items:center; justify-content:center; min-height:110px; color:var(--text-faint); cursor:pointer; font-family:var(--mono); font-size:13px; background:transparent; border-radius:var(--radius); width:100%;}
+  .add-card:hover{color:var(--accent); border-color:var(--accent-dim);}
+  .custom-form{border:1px dashed var(--border-hover); border-radius:var(--radius); padding:16px; background:var(--bg-alt); grid-column:1 / -1;}
+  .custom-form label{display:block; font-family:var(--mono); font-size:10.5px; color:var(--text-faint); margin-bottom:4px; text-transform:uppercase; letter-spacing:0.05em;}
+  .custom-form input, .custom-form textarea{width:100%; background:var(--surface); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:8px 10px; font-family:var(--mono); font-size:12.5px; margin-bottom:10px;}
+  .custom-form textarea{min-height:64px; resize:vertical;}
+  .custom-form-actions{display:flex; gap:8px;}
+
+  .disclaimer-strip{font-size:11.5px; color:var(--text-faint); background:var(--bg-alt); border:1px solid var(--border); border-radius:8px; padding:10px 14px; margin-bottom:28px;}
+
+  footer{border-top:1px solid var(--border); padding:28px 24px 40px; background:var(--bg-alt);}
+  .footer-inner{max-width:1220px; margin:0 auto; display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap;}
+  .footer-note{font-size:12.5px; color:var(--text-faint); max-width:640px;}
+  .footer-brand{font-family:var(--mono); font-size:12px; color:var(--text-faint);}
+
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto;}
+    .beacon-line{animation:none; display:none;}
+    *{transition:none !important;}
+  }
+  @media (max-width:640px){
+    .console-meta{flex-direction:column; align-items:flex-start;}
+    .group-note{display:none;}
+    .group-actions{margin-left:0;}
+    .card-panel{padding-left:16px;}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="brand-dot"></span>Crawlspace</div>
+    <div class="topbar-note">attack-surface intelligence</div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="beacon-line" aria-hidden="true"></div>
+  <div class="wrap">
+    <p class="eyebrow">Attack surface intelligence</p>
+    <h1 class="hero-title">Crawlspace</h1>
+    <p class="hero-sub">Give it a scope you are already authorized to test. Get back the functionality worth testing, the vulnerability classes that fit it, a manual testing checklist, and the search queries to go find real instances — not a subdomain list. Crawlspace only builds search-engine queries; it never scans or touches your target directly.</p>
+
+    <div class="console">
+      <div class="console-row" id="consoleRow">
+        <span class="console-prefix">scope:</span>
+        <input id="domainInput" type="text" placeholder="target-domain.com or target-domain.com/app" autocomplete="off" spellcheck="false" />
+      </div>
+      <div class="console-meta">
+        <div class="console-controls">
+          <div class="pill-row" id="engineToggle" role="group" aria-label="Search engine">
+            <button class="pill-btn active" data-engine="google">Google</button>
+            <button class="pill-btn" data-engine="bing">Bing</button>
+            <button class="pill-btn" data-engine="duckduckgo">DuckDuckGo</button>
+          </div>
+          <label class="maxtabs">Max tabs <input id="maxTabsInput" type="number" min="1" max="15" value="6" /></label>
+        </div>
+        <p class="authorized-note">For scope you are authorized to test — bug bounty program, your own build, or anything you are cleared for.</p>
+      </div>
+      <p class="scope-hint">Accepts a bare domain, a subdomain, or domain/path — a path is preserved and scoped with inurl:, since site: itself only reliably filters by host.</p>
+    </div>
+  </div>
+</section>
+
+<div class="stats-bar"><div class="wrap" id="statsBar">— loading index —</div></div>
+
+<div class="focus-bar wrap" id="focusBar" style="padding-left:0; padding-right:0;"></div>
+
+<div class="export-bar wrap" id="exportBar" style="padding-left:0; padding-right:0;">
+  <span class="label">Export scope</span>
+  <button class="export-btn" data-format="json">JSON</button>
+  <button class="export-btn" data-format="csv">CSV</button>
+  <button class="export-btn" data-format="md">Markdown report</button>
+  <button class="export-btn" data-format="txt">Plain text</button>
+  <span class="export-feedback" id="exportFeedback"></span>
+</div>
+
+<main class="wrap">
+  <div class="disclaimer-strip">Crawlspace identifies potential attack-surface candidates using search-driven functionality patterns. It does not enumerate infrastructure and does not guarantee complete coverage. Nothing here is a confirmed vulnerability — every candidate needs manual, authorized validation.</div>
+  <div id="groupsRoot"></div>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <p class="footer-note">Every query button builds a standard search-engine operator string (<code>site:</code>, <code>inurl:</code>, <code>intitle:</code>, <code>filetype:</code>) — nothing is scanned, fetched, or exploited automatically. Custom categories and favorites are saved to this scope only; nothing is sent anywhere else.</p>
+    <p class="footer-brand">Crawlspace</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+
+  /* ======================= DATA ======================= */
+  /* Dork templates are bare search-operator fragments (no site:/domain baked in). */
+  /* The query builder prepends site:<domain> (and inurl:<path> when a path is given) at run time. */
+
+  const DATA = [
+    { key:"injection", title:"Injection Surfaces", note:"Where user input reaches an interpreter.", icon:"chevron", categories:[
+      { title:"Reflected XSS Parameters", tags:["XSS"], why:"Query parameters that commonly get echoed back into the page unescaped.",
+        indicators:["q","query","keyword","s"], priority:"High", confidence:"Medium",
+        checklist:["Check output encoding on echoed parameters","Test with benign markup before anything else","Check the response Content-Type header","Look for client-side sinks that reuse the same value"],
+        dorks:["inurl:search?q=","inurl:query=","inurl:keyword=","inurl:s="] },
+      { title:"Stored / Blind XSS Surfaces", tags:["XSS"], why:"Forms whose input is stored and later opened by an admin or support agent.",
+        indicators:["contact","feedback","support ticket","comment"], priority:"High", confidence:"Medium",
+        checklist:["Test with an out-of-band callback payload","Check whether admin-facing views render input as HTML","Confirm stored data is sanitized on output, not just input","Check email or notification templates that include the same data"],
+        dorks:["inurl:contact","inurl:feedback","intitle:\"support ticket\"","inurl:submit-request","intext:\"leave a comment\""] },
+      { title:"DOM XSS Sinks", tags:["XSS","Client-Side"], why:"Client-side code that writes untrusted data into the DOM through innerHTML, document.write, or similar sinks.",
+        indicators:["innerHTML","document.write","hash routing"], priority:"Medium", confidence:"Low",
+        checklist:["Search JS bundles for innerHTML or document.write usage","Trace how URL fragment and postMessage data flow into the DOM","Test hash-based routing parameters directly","Check any client-side templating for unescaped interpolation"],
+        dorks:["filetype:js intext:\"innerHTML\"","filetype:js intext:\"document.write\"","intext:\"eval(\""] },
+      { title:"SQL Injection Parameters", tags:["SQLi"], why:"Numeric or lookup parameters that typically feed a backend query.",
+        indicators:["id","product_id","cat","pid"], priority:"High", confidence:"Medium",
+        checklist:["Test single-quote and boolean-based probes","Check error messages for database leakage","Look for ORDER BY or UNION-friendly sort parameters","Check whether an API exposes the same parameter"],
+        dorks:["inurl:id=","inurl:product_id=","inurl:cat=","inurl:pid="] },
+      { title:"NoSQL Injection Parameters", tags:["NoSQLi"], why:"Filters or search endpoints backed by a document database.",
+        indicators:["filter","where","query builder"], priority:"High", confidence:"Low",
+        checklist:["Test operator injection in JSON bodies, such as $ne or $gt","Check array-vs-object parameter confusion","Test type-juggling behavior on fields expected to be numeric"],
+        dorks:["inurl:filter=","inurl:where=","filetype:js intext:\"$where\""] },
+      { title:"LDAP Injection Surfaces", tags:["LDAP"], why:"Directory-backed login or search forms that build LDAP filters from input.",
+        indicators:["directory search","employee lookup","ldap"], priority:"Medium", confidence:"Low",
+        checklist:["Test filter metacharacters in username or search fields","Check for authentication bypass through wildcard filters","Review error verbosity on malformed filters"],
+        dorks:["intitle:\"directory search\"","inurl:ldap","intitle:\"employee lookup\""] },
+      { title:"XML and XXE-Prone Endpoints", tags:["XXE"], why:"SOAP, WSDL, or XML-upload endpoints that may parse external entities.",
+        indicators:["wsdl","soap","xmlrpc"], priority:"High", confidence:"Medium",
+        checklist:["Test external entity declarations in XML request bodies","Check whether DTD processing is disabled","Test any upload endpoint accepting XML, SVG, or DOCX"],
+        dorks:["inurl:wsdl","inurl:xmlrpc.php","filetype:xml inurl:upload","intext:\"application/xml\""] },
+      { title:"Server-Side Template Injection", tags:["SSTI"], why:"Templating features, such as email or PDF generation, that render user-supplied strings.",
+        indicators:["template","render","email template"], priority:"High", confidence:"Low",
+        checklist:["Test template-syntax probes matching the suspected engine","Check custom email or notification template editors","Review PDF or report generation features that accept user text"],
+        dorks:["intitle:\"template editor\"","inurl:template=","intitle:\"email template\""] },
+      { title:"Command Injection Candidates", tags:["OS Command"], why:"Diagnostic or network-utility pages that may shell out on the backend.",
+        indicators:["ping","traceroute","diagnostic"], priority:"High", confidence:"Low",
+        checklist:["Test shell metacharacters in diagnostic inputs","Check for blind command execution using response timing","Review any export-to-PDF or export-to-image conversion tools"],
+        dorks:["inurl:ping=","intitle:\"network diagnostic\"","inurl:traceroute","intitle:\"system tool\""] },
+      { title:"Header, CRLF and Parameter Pollution", tags:["HTTP"], why:"Endpoints that reflect headers or accept duplicate parameters, opening request-splitting or pollution issues.",
+        indicators:["location header","duplicate params"], priority:"Medium", confidence:"Low",
+        checklist:["Test CRLF sequences in redirect or location-building parameters","Test duplicate query parameters for inconsistent parsing","Check reflected header values such as User-Agent or Referer"],
+        dorks:["inurl:redirect=","inurl:url=","intext:\"X-Forwarded-Host\""] },
+      { title:"Prototype Pollution Candidates", tags:["Prototype Pollution","Client-Side"], why:"Client-side merge or extend utilities, or query-string parsers, that can pollute Object.prototype.",
+        indicators:["__proto__","constructor","deep merge"], priority:"Medium", confidence:"Low",
+        checklist:["Test __proto__ and constructor.prototype keys in JSON bodies and query strings","Search JS bundles for recursive merge or extend utilities","Check for downstream effects, such as auth bypass, after pollution"],
+        dorks:["filetype:js intext:\"__proto__\"","filetype:js intext:\"deepmerge\"","filetype:js intext:\"extend(\""] }
+    ]},
+    { key:"files", title:"File and Content Handling", note:"Where a filename or path becomes an input.", icon:"folder", categories:[
+      { title:"Local File Inclusion", tags:["LFI"], why:"Page, template, or view parameters that may resolve to a local file path.",
+        indicators:["page","file","view","template"], priority:"High", confidence:"Medium",
+        checklist:["Test path traversal sequences on the parameter","Check for null-byte or extension-truncation quirks","Compare behavior across similarly named parameters"],
+        dorks:["inurl:page=","inurl:file=","inurl:view=","inurl:document="] },
+      { title:"Remote File Inclusion", tags:["RFI"], why:"Legacy include-style parameters that may accept a remote URL.",
+        indicators:["include","load","module"], priority:"High", confidence:"Low",
+        checklist:["Test whether the parameter accepts an external URL","Check the language and runtime for RFI support, mainly older PHP","Confirm an outbound request is actually attempted"],
+        dorks:["inurl:include=http","inurl:load=http","inurl:module=http"] },
+      { title:"Path Traversal / Arbitrary File Read", tags:["Path Traversal"], why:"Download or file-retrieval endpoints that take a path or filename as input.",
+        indicators:["download","getfile","path","folder"], priority:"High", confidence:"Medium",
+        checklist:["Test ../ sequences and their encoded variants","Check whether paths resolve outside the intended root","Test for arbitrary read versus arbitrary write separately"],
+        dorks:["inurl:download?file=","inurl:getfile=","inurl:path=","inurl:folder="] },
+      { title:"Unrestricted File Upload", tags:["File Upload","Stored XSS"], why:"Upload forms for avatars, attachments, or documents worth testing for type and content validation.",
+        indicators:["upload","avatar","attachment"], priority:"High", confidence:"Medium",
+        checklist:["Test extension, content-type, and magic-byte validation separately","Check where uploaded files are stored and served from","Test polyglot files","Check for stored XSS through SVG or HTML uploads"],
+        dorks:["inurl:upload","intitle:\"upload file\"","inurl:avatar","intext:\"choose file to upload\""] },
+      { title:"Archive Extraction", tags:["Path Traversal","File Upload"], why:"Features that accept and extract compressed archives on the server.",
+        indicators:["import theme","bulk import","archive upload"], priority:"Medium", confidence:"Low",
+        checklist:["Test zip-slip style path traversal inside the archive","Check symlink handling on extraction","Test archive-bomb and resource-limit behavior"],
+        dorks:["intitle:\"import theme\"","inurl:bulk-import","intitle:\"upload archive\""] },
+      { title:"Image and Document Processing", tags:["XXE","SSRF"], why:"Image resizing, PDF conversion, or office-document processing pipelines.",
+        indicators:["convert","resize","thumbnail","pdf generator"], priority:"Medium", confidence:"Low",
+        checklist:["Test malformed or crafted files against the parser","Check for SSRF through embedded remote resources, such as SVG or DOCX templates","Test resource exhaustion with oversized inputs"],
+        dorks:["inurl:convert","intitle:\"pdf generator\"","inurl:thumbnail","intitle:\"document preview\""] },
+      { title:"Import / Export Functionality", tags:["File Handling"], why:"Bulk import or export features that parse structured, user-supplied files.",
+        indicators:["csv import","export data","bulk upload"], priority:"Medium", confidence:"Low",
+        checklist:["Test CSV formula injection on export and import","Check for XXE on any XML-based import","Test large-file handling and rate limits"],
+        dorks:["inurl:import","inurl:export","intitle:\"csv import\"","intitle:\"bulk upload\""] },
+      { title:"Directory Listing Exposure", tags:["Misconfig"], why:"Open directory indexes that may reveal files never meant to be browsed.",
+        indicators:["index of","open directory"], priority:"Medium", confidence:"High",
+        checklist:["Browse any indexed directory found","Check for source, backup, or config files inside","Report the misconfiguration even without a direct file hit"],
+        dorks:["intitle:\"index of /\"","intitle:\"index of\" backup","intitle:\"index of\" uploads"] },
+      { title:"Backup and Temp File Exposure", tags:["Misconfig"], why:"Old archives, editor swap files, or temp copies left next to the live app.",
+        indicators:[".bak",".old",".tmp"], priority:"High", confidence:"High",
+        checklist:["Fetch and inspect any hit directly","Check for source code or credentials inside","Look for the same filename pattern across other paths"],
+        dorks:["filetype:bak","inurl:backup","inurl:.old","filetype:zip"] }
+    ]},
+    { key:"auth", title:"Authentication Surfaces", note:"Where identity gets established.", icon:"key", categories:[
+      { title:"Login and Registration", tags:["Auth"], why:"Primary entry points worth testing for weak controls or default accounts.",
+        indicators:["login","signin","register"], priority:"High", confidence:"Medium",
+        checklist:["Test account enumeration through error-message differences","Check rate limiting and lockout on login attempts","Test for default or weak credentials","Review CAPTCHA bypass potential"],
+        dorks:["inurl:login","inurl:signin","inurl:register","inurl:cpanel"] },
+      { title:"Password Reset and Recovery", tags:["Account Takeover"], why:"Reset flows worth testing for token strength, expiry, and account binding.",
+        indicators:["reset-password","forgot-password"], priority:"High", confidence:"Medium",
+        checklist:["Check token entropy, expiry, and single-use enforcement","Test host-header poisoning in reset links","Check for account-binding issues that reset the wrong account","Test rate limiting on reset requests"],
+        dorks:["inurl:reset-password","inurl:forgot-password","intitle:\"password recovery\""] },
+      { title:"Email Verification and Activation", tags:["Account Takeover"], why:"Activation links and email-change flows worth testing for token weaknesses.",
+        indicators:["verify email","activate account"], priority:"Medium", confidence:"Low",
+        checklist:["Check activation token strength and expiry","Test whether unverified accounts already carry privileges","Test email-change confirmation binding"],
+        dorks:["inurl:verify-email","inurl:activate","intitle:\"confirm your email\""] },
+      { title:"MFA, OTP and Magic Links", tags:["Auth Bypass"], why:"Secondary auth factors worth testing for rate limiting and bypass logic.",
+        indicators:["otp","two-factor","magic link"], priority:"High", confidence:"Low",
+        checklist:["Test OTP rate limiting and brute-force resistance","Check whether MFA can be skipped by direct navigation","Test magic-link token reuse and expiry"],
+        dorks:["inurl:otp","intitle:\"two-factor\"","intitle:\"magic link\""] },
+      { title:"OAuth, SSO and Social Login", tags:["Auth Bypass"], why:"Federated login flows worth testing for redirect and state-parameter handling.",
+        indicators:["oauth","callback","sso"], priority:"High", confidence:"Medium",
+        checklist:["Test redirect_uri validation strictness","Check state-parameter presence and validation for CSRF","Test token leakage through Referer on redirect"],
+        dorks:["inurl:oauth","inurl:callback","intitle:\"single sign-on\""] },
+      { title:"Session and Remember-Me Handling", tags:["Session"], why:"Long-lived sessions or remember-me tokens worth testing for fixation and scope.",
+        indicators:["remember me","session","logout"], priority:"Medium", confidence:"Low",
+        checklist:["Test session fixation across login","Check whether logout invalidates the session server-side","Test remember-me token lifetime and rotation"],
+        dorks:["intext:\"remember me\"","inurl:logout","intitle:\"session expired\""] },
+      { title:"JWT and Bearer Token Handling", tags:["Auth Bypass","Secrets"], why:"Token-based auth worth testing for signature and lifecycle issues.",
+        indicators:["token","access_token","bearer"], priority:"High", confidence:"Medium",
+        checklist:["Check JWT signature validation, including alg=none and key confusion","Test token expiry and revocation enforcement","Check whether tokens leak into URLs, logs, or Referer headers"],
+        dorks:["inurl:token=","inurl:access_token=","inurl:api_key="] }
+    ]},
+    { key:"authz", title:"Authorization and Access Control", note:"Where a permission boundary gets checked.", icon:"lock", categories:[
+      { title:"IDOR / BOLA Object Identifiers", tags:["IDOR"], why:"Object identifiers that may not be scoped to the requesting user.",
+        indicators:["user_id","account","invoice","order_id"], priority:"High", confidence:"Medium",
+        checklist:["Swap the identifier for another user and check the response","Test the same object through any matching API or GraphQL path","Check both read and write operations, not just read"],
+        dorks:["inurl:user_id=","inurl:account=","inurl:invoice=","inurl:order_id="] },
+      { title:"Broken Function-Level Authorization", tags:["BFLA"], why:"Admin or privileged functionality worth testing from a low-privilege account.",
+        indicators:["admin","manage","moderation"], priority:"High", confidence:"Medium",
+        checklist:["Access admin URLs directly with a low-privilege session","Check whether the UI hides an action the backend still allows","Test admin API endpoints without an admin role"],
+        dorks:["inurl:admin","intitle:\"admin dashboard\"","inurl:manage","inurl:moderation"] },
+      { title:"Multi-Tenant / Organization Isolation", tags:["IDOR"], why:"Team, workspace, or organization-scoped resources worth testing across tenant boundaries.",
+        indicators:["organization_id","team_id","workspace"], priority:"High", confidence:"Low",
+        checklist:["Test whether resources leak across organization or workspace IDs","Check invite and membership endpoints for cross-tenant access","Test shared resource links for scope leakage"],
+        dorks:["inurl:organization_id=","inurl:team_id=","inurl:workspace="] },
+      { title:"Mass Assignment / Property-Level Authorization", tags:["Mass Assignment"], why:"Profile or settings updates that may accept fields the client should not control.",
+        indicators:["role","is_admin","permissions","balance"], priority:"High", confidence:"Low",
+        checklist:["Add unexpected fields, such as role or is_admin, to update requests","Compare accepted fields in the API schema against the UI form","Test nested JSON body updates specifically"],
+        dorks:["filetype:js intext:\"is_admin\"","inurl:settings"] },
+      { title:"CSRF-Prone State-Changing Actions", tags:["CSRF"], why:"State-changing actions exposed as simple links rather than protected form submissions.",
+        indicators:["action=delete","do=remove","confirm"], priority:"Medium", confidence:"Low",
+        checklist:["Test whether state-changing endpoints require a CSRF token","Check SameSite cookie attributes","Test cross-origin form submission behavior"],
+        dorks:["inurl:action=delete","inurl:action=update","inurl:confirm="] }
+    ]},
+    { key:"ssrf", title:"Server-Side Request Surfaces", note:"Where the server fetches a URL on someone else's behalf.", icon:"exchange", categories:[
+      { title:"SSRF-Prone URL Fetchers", tags:["SSRF"], why:"Import, fetch, or preview features that ask the server to reach a URL.",
+        indicators:["fetch","import","source"], priority:"High", confidence:"Medium",
+        checklist:["Test internal, loopback, and cloud-metadata addresses in the URL field","Test URL-parser confusion through redirects and alternate encodings","Check the response for any reflected internal data"],
+        dorks:["inurl:fetch?url=","inurl:import?source=","intitle:\"integrations\" url"] },
+      { title:"Webhook / Callback Configuration", tags:["SSRF"], why:"Settings pages where a user-supplied callback URL gets stored and later requested by the server.",
+        indicators:["webhook","callback_url"], priority:"High", confidence:"Medium",
+        checklist:["Point the callback at an internal address and observe behavior","Check whether the callback request carries sensitive headers or tokens","Test callback URL validation against scheme and host allowlists"],
+        dorks:["intitle:\"webhook settings\"","inurl:webhook-url","inurl:callback_url="] },
+      { title:"Image, PDF and Screenshot-from-URL", tags:["SSRF"], why:"Features that render or screenshot a user-supplied URL on the server.",
+        indicators:["screenshot","url to pdf","unfurl"], priority:"High", confidence:"Low",
+        checklist:["Supply an internal or loopback URL and check what gets rendered","Test for SSRF through redirects during the fetch","Check timeout and size limits on the fetch"],
+        dorks:["intitle:\"url to pdf\"","inurl:screenshot?url=","intitle:\"link preview\""] },
+      { title:"Third-Party Integration Import", tags:["SSRF"], why:"Connect-your-account features that fetch data from a URL the user controls.",
+        indicators:["connect integration","import from url"], priority:"Medium", confidence:"Low",
+        checklist:["Check whether the target URL is validated against an allowlist","Test for SSRF through the sync or import trigger","Review the stored credential scope for the integration"],
+        dorks:["intitle:\"connect integration\"","inurl:integrations","intitle:\"import from url\""] },
+      { title:"Feed and Repository Import", tags:["SSRF"], why:"RSS reader or repository-import features that fetch remote content.",
+        indicators:["rss import","feed url","import repository"], priority:"Medium", confidence:"Low",
+        checklist:["Test a feed URL pointing to an internal service","Check parser behavior on malformed or oversized feeds","Test repository-clone features for path or SSRF issues"],
+        dorks:["inurl:feed-url","intitle:\"import repository\""] }
+    ]},
+    { key:"redirect", title:"Redirect and Navigation", note:"Where the app sends the browser somewhere else.", icon:"arrow", categories:[
+      { title:"Open Redirect Parameters", tags:["Open Redirect"], why:"Parameters that send the browser onward to another URL.",
+        indicators:["redirect","next","return","dest"], priority:"Medium", confidence:"Medium",
+        checklist:["Test an external domain in the parameter and confirm the browser follows","Check whether validation only looks for a leading slash","Test the parameter specifically inside login or OAuth flows"],
+        dorks:["inurl:redirect=","inurl:next=","inurl:return=","inurl:continue="] },
+      { title:"Auth-Flow Redirects", tags:["Open Redirect"], why:"Login, logout, and OAuth-callback redirects worth testing for phishing or token-leak potential.",
+        indicators:["redirect_uri","post_login_redirect"], priority:"Medium", confidence:"Low",
+        checklist:["Test redirect_uri against an external domain","Check whether tokens leak to the redirect target through Referer or the URL fragment","Test the logout redirect for open-redirect abuse"],
+        dorks:["inurl:redirect_uri=","inurl:post_login_redirect=","inurl:logout_redirect="] }
+    ]},
+    { key:"bizlogic", title:"Business Logic and Race Conditions", note:"Where a workflow assumption can be broken.", icon:"layers", categories:[
+      { title:"Checkout, Payment and Pricing", tags:["Business Logic"], why:"Purchase flows worth testing for price and quantity manipulation.",
+        indicators:["checkout","cart","payment"], priority:"High", confidence:"Low",
+        checklist:["Test negative or fractional quantities","Test client-side price values sent to the server","Check currency or locale switching for price inconsistencies","Test skipping steps in a multi-step checkout"],
+        dorks:["inurl:checkout","inurl:cart","intitle:\"payment method\""] },
+      { title:"Coupons, Gift Cards and Refunds", tags:["Business Logic","Race Condition"], why:"Discount and refund features worth testing for abuse and race conditions.",
+        indicators:["coupon","gift card","refund"], priority:"High", confidence:"Low",
+        checklist:["Test applying the same coupon multiple times concurrently","Check coupon scope enforcement, such as single-use per account","Test refund amount and target-account validation"],
+        dorks:["inurl:coupon","inurl:promo-code","intitle:\"gift card\"","inurl:refund"] },
+      { title:"Subscription and Plan Changes", tags:["Business Logic"], why:"Upgrade, downgrade, and trial flows worth testing for state manipulation.",
+        indicators:["subscription","upgrade","trial"], priority:"Medium", confidence:"Low",
+        checklist:["Test downgrading mid-cycle for retained access to paid features","Test trial-restart through account or email variations","Check webhook-driven plan updates for spoofability"],
+        dorks:["inurl:subscription","intitle:\"upgrade plan\"","inurl:trial"] },
+      { title:"Referral, Rewards and Voting", tags:["Business Logic"], why:"Referral credit and voting systems worth testing for duplication abuse.",
+        indicators:["referral","rewards","vote"], priority:"Medium", confidence:"Low",
+        checklist:["Test self-referral or duplicate-account abuse","Test concurrent requests for double-crediting","Check vote or rating endpoints for repeat submission"],
+        dorks:["inurl:referral","intitle:\"rewards program\"","inurl:vote"] },
+      { title:"Booking, Reservation and Inventory", tags:["Business Logic","Race Condition"], why:"Booking and inventory systems worth testing for overbooking and race conditions.",
+        indicators:["booking","reservation","availability"], priority:"Medium", confidence:"Low",
+        checklist:["Send concurrent requests for the same slot or item","Test cancellation-and-rebook timing","Check inventory count validation server-side, not just client-side"],
+        dorks:["inurl:booking","inurl:reservation","intitle:\"check availability\""] },
+      { title:"Race-Condition-Sensitive Actions", tags:["Race Condition"], why:"Any single-use action, such as redeem, claim, or withdraw, worth testing under concurrency.",
+        indicators:["redeem","claim","withdraw"], priority:"High", confidence:"Low",
+        checklist:["Fire the action multiple times in parallel and compare outcomes","Look for state checks that happen before, not atomically with, the update","Test both the web flow and any matching API endpoint"],
+        dorks:["inurl:redeem","inurl:claim","inurl:withdraw"] }
+    ]},
+    { key:"api", title:"API and GraphQL Surfaces", note:"Where a documented or structured interface takes input.", icon:"brackets", categories:[
+      { title:"REST API Discovery Points", tags:["API"], why:"Documented or versioned API surfaces worth mapping before testing.",
+        indicators:["/api/","/v1/","swagger"], priority:"Medium", confidence:"Medium",
+        checklist:["Compare behavior of documented versus undocumented parameters","Test method-level authorization on each endpoint, not just GET","Check older API versions for weaker hardening"],
+        dorks:["inurl:/api/v1","inurl:api-docs","intitle:swagger","inurl:/v2/"] },
+      { title:"GraphQL Endpoints and Introspection", tags:["GraphQL"], why:"GraphQL surfaces worth testing for introspection exposure and query-depth limits.",
+        indicators:["graphql","introspection"], priority:"High", confidence:"Medium",
+        checklist:["Check whether introspection is enabled in production","Test field-level authorization on nested or related objects","Test query depth and batching for resource exhaustion","Check for IDOR through object arguments in queries or mutations"],
+        dorks:["inurl:graphql","intitle:\"graphql playground\"","inurl:graphiql"] },
+      { title:"API Documentation Exposure", tags:["Info Disclosure"], why:"Internal or draft API docs that may reveal undocumented endpoints.",
+        indicators:["api documentation","postman collection"], priority:"Medium", confidence:"Medium",
+        checklist:["Cross-reference documented endpoints against what is actually reachable","Check for internal-only endpoints described but not gated","Review example requests for embedded test credentials"],
+        dorks:["intitle:\"api documentation\"","filetype:json inurl:postman","inurl:api-reference"] },
+      { title:"WebSocket Endpoints", tags:["API"], why:"Real-time features worth testing for authorization on the socket connection itself.",
+        indicators:["socket.io","wss://","realtime"], priority:"Medium", confidence:"Low",
+        checklist:["Check whether the socket re-validates authorization per message","Test subscribing to another user's channel or room","Review origin validation on the handshake"],
+        dorks:["filetype:js intext:\"socket.io\"","filetype:js intext:\"wss://\""] }
+    ]},
+    { key:"leakage", title:"Information and Secret Disclosure", note:"Where something got indexed that should not have been.", icon:"droplet", categories:[
+      { title:"Debug, Error and Stack Trace Pages", tags:["Info Disclosure"], why:"Verbose error pages that can reveal stack traces, queries, or file paths.",
+        indicators:["stack trace","fatal error"], priority:"Medium", confidence:"High",
+        checklist:["Trigger malformed input to see if verbose errors return","Check for framework or version fingerprints in the trace","Confirm debug mode is disabled in production"],
+        dorks:["intext:\"stack trace\"","intext:\"fatal error\"","intext:\"unhandled exception\""] },
+      { title:"Configuration and Environment Files", tags:["Secrets"], why:"Config files that sometimes ship with real credentials still inside.",
+        indicators:[".env","config.php"], priority:"High", confidence:"High",
+        checklist:["Fetch any hit directly and check for live credentials","Rotate or report immediately if real secrets are found","Check for the same filename pattern across subdirectories"],
+        dorks:["filetype:env","inurl:config.php","inurl:web.config","inurl:settings.py"] },
+      { title:"Version Control Exposure", tags:["VCS"], why:"An exposed .git or .svn folder can hand over the entire source tree.",
+        indicators:[".git",".svn"], priority:"High", confidence:"High",
+        checklist:["Check whether the .git directory is fully downloadable","Look for credentials or internal endpoints in commit history","Report as high severity even without extracting the full repo"],
+        dorks:["inurl:.git","inurl:.svn","intitle:\"index of\" .git"] },
+      { title:"Database Backup and Dump Files", tags:["Database"], why:"Raw exports that may contain full user tables.",
+        indicators:[".sql",".db",".sqlite"], priority:"High", confidence:"High",
+        checklist:["Confirm the file is reachable and non-empty before reporting","Check for personal data or credential columns","Note the exposure even if the file cannot be fully downloaded"],
+        dorks:["filetype:sql","filetype:db","filetype:sqlite"] },
+      { title:"Log and Trace Output", tags:["Debug"], why:"Verbose logs and debug endpoints left reachable in production.",
+        indicators:[".log","debug=true","phpinfo"], priority:"Medium", confidence:"High",
+        checklist:["Check logs for tokens, session IDs, or internal URLs","Confirm phpinfo or similar is not exposing the full environment","Check trace endpoints for request or response replay data"],
+        dorks:["filetype:log","inurl:debug=true","intitle:\"phpinfo()\""] },
+      { title:"Exposed JS Secrets and Internal Endpoints", tags:["Secrets"], why:"Bundled JavaScript that sometimes ships internal API routes or keys.",
+        indicators:["apiKey","secret","bundle.js"], priority:"High", confidence:"Medium",
+        checklist:["Search bundled JS for hardcoded keys or tokens","Map internal-looking endpoint paths referenced in the bundle","Check source maps for the more revealing original source"],
+        dorks:["filetype:js intext:apiKey","filetype:js intext:secret","filetype:js inurl:bundle"] },
+      { title:"Source Map Exposure", tags:["Info Disclosure"], why:"Files that let you reconstruct original, unminified source code.",
+        indicators:[".map","sourceMappingURL"], priority:"Medium", confidence:"High",
+        checklist:["Fetch the map file and reconstruct source with a source-map tool","Check the recovered source for comments, internal URLs, or secrets","Report source maps left enabled in production"],
+        dorks:["filetype:map","intext:\"sourceMappingURL\""] },
+      { title:"Sensitive Document Exposure", tags:["Info Disclosure"], why:"Indexed office documents that may be marked internal or confidential.",
+        indicators:["confidential","internal use only"], priority:"Medium", confidence:"Medium",
+        checklist:["Confirm the document is genuinely accessible, not just indexed","Check metadata such as author or internal paths even if content is redacted","Report scope and sensitivity accurately"],
+        dorks:["filetype:pdf intext:confidential","filetype:xls intext:\"internal use only\"","filetype:doc intext:\"do not distribute\""] }
+    ]},
+    { key:"http", title:"HTTP, Cache and Protocol-Level", note:"Where infrastructure behavior itself is the surface.", icon:"triangle", categories:[
+      { title:"Cache Poisoning and Deception Candidates", tags:["Cache"], why:"Pages behind a cache that may key on the wrong inputs.",
+        indicators:["cdn","cache-control","static assets"], priority:"Medium", confidence:"Low",
+        checklist:["Test unkeyed headers, such as X-Forwarded-Host, for reflection into cached responses","Test path confusion between static and dynamic routes","Check the Vary header for correctness"],
+        dorks:["intext:\"Cache-Control\"","inurl:static","inurl:assets"] },
+      { title:"Request Smuggling / Desync Indicators", tags:["HTTP Smuggling"], why:"Front-end and back-end server pairs worth testing for desync issues.",
+        indicators:["reverse proxy","load balancer"], priority:"High", confidence:"Low",
+        checklist:["Fingerprint the front-end and back-end server software separately","Test Content-Length versus Transfer-Encoding handling differences","Approach cautiously; this class can affect other users' traffic"],
+        dorks:["intext:\"X-Powered-By\"","intext:\"Server:\""] },
+      { title:"Host Header Handling", tags:["HTTP"], why:"Password reset, cache, and routing logic that may trust the Host header.",
+        indicators:["host header","x-forwarded-host"], priority:"Medium", confidence:"Low",
+        checklist:["Test password-reset link generation with a modified Host header","Test whether routing or cache logic trusts X-Forwarded-Host","Check for SSRF through Host-header-driven internal routing"],
+        dorks:["intext:\"X-Forwarded-Host\"","inurl:reset?token="] }
+    ]},
+    { key:"clientside", title:"Client-Side and Storage Surfaces", note:"Where the browser itself holds the risk.", icon:"window", categories:[
+      { title:"PostMessage and DOM Clobbering", tags:["Client-Side"], why:"Cross-frame messaging or ID-based DOM references that untrusted input could hijack.",
+        indicators:["postMessage","addEventListener"], priority:"Medium", confidence:"Low",
+        checklist:["Review postMessage listeners for missing origin checks","Test message payloads for injected HTML or script","Check for DOM clobbering through attacker-controlled id or name attributes"],
+        dorks:["filetype:js intext:\"postMessage\"","filetype:js intext:\"addEventListener\""] },
+      { title:"LocalStorage / SessionStorage Token Exposure", tags:["Client-Side"], why:"Auth tokens or sensitive data stored client-side, where any XSS becomes full account takeover.",
+        indicators:["localStorage","sessionStorage"], priority:"Medium", confidence:"Low",
+        checklist:["Check whether auth tokens live in storage rather than httpOnly cookies","If tokens are in storage, treat any XSS finding as account-takeover severity","Check for other sensitive data cached client-side"],
+        dorks:["filetype:js intext:\"localStorage.setItem\"","filetype:js intext:\"sessionStorage\""] },
+      { title:"Client-Side Open Redirects", tags:["Open Redirect"], why:"JavaScript-driven redirects built from URL input, such as window.location or the history API.",
+        indicators:["window.location","history.pushState"], priority:"Low", confidence:"Low",
+        checklist:["Test URL fragment or query values that flow into window.location assignments","Check for javascript: URI acceptance","Test history.pushState-driven navigation for spoofing"],
+        dorks:["filetype:js intext:\"window.location.href\"","filetype:js intext:\"history.pushState\""] }
+    ]},
+    { key:"cloud", title:"Cloud and Storage Exposure", note:"Where data lives outside the main application.", icon:"cloud", categories:[
+      { title:"Object Storage Buckets", tags:["Cloud"], why:"Object storage that may be linked from the site but misconfigured as public.",
+        indicators:["s3","blob storage","gcs bucket"], priority:"High", confidence:"Medium", raw:true,
+        checklist:["Check bucket listing permissions before assuming write access","Note read-versus-write misconfiguration separately","Check for the same bucket-name pattern on other cloud providers"],
+        dorks:["site:s3.amazonaws.com {d}","site:blob.core.windows.net {d}","site:storage.googleapis.com {d}"] },
+      { title:"Signed and Temporary URL Patterns", tags:["Cloud"], why:"Pre-signed download or upload links worth testing for expiry and scope enforcement.",
+        indicators:["signature=","expires=","X-Amz-Signature"], priority:"Medium", confidence:"Low",
+        checklist:["Check whether an expired signed URL is actually rejected","Test whether the signature is scoped to one object or reusable","Check for signature leakage in logs or the Referer header"],
+        dorks:["inurl:X-Amz-Signature","inurl:expires=","inurl:signature="] },
+      { title:"CDN and Public Asset Exposure", tags:["Cloud"], why:"Asset or CDN paths that sometimes serve more than intended.",
+        indicators:["cdn","assets","static"], priority:"Low", confidence:"Low",
+        checklist:["Browse CDN paths for directory-listing-like enumeration","Check for staging or internal builds served from the same CDN","Cross-check asset filenames for versioned leftovers"],
+        dorks:["inurl:cdn","intitle:\"index of\" assets"] }
+    ]},
+    { key:"tech", title:"Technology-Specific Packs", note:"Toggle a framework to reveal its known-pattern candidates.", icon:"cpu", categories:[
+      { title:"WordPress", tags:["CMS"], why:"WordPress-specific paths worth checking for plugin, theme, and REST API exposure.",
+        indicators:["wp-content","wp-json","xmlrpc"], priority:"Medium", confidence:"High",
+        checklist:["Enumerate plugins and themes through wp-content paths for known-CVE versions","Check wp-json REST routes for unauthenticated data exposure","Test xmlrpc.php for brute-force or amplification abuse"],
+        dorks:["inurl:wp-content","inurl:wp-json","inurl:xmlrpc.php"] },
+      { title:"Drupal / Joomla", tags:["CMS"], why:"Framework-specific admin and changelog paths that reveal version and config info.",
+        indicators:["administrator","CHANGELOG.txt"], priority:"Medium", confidence:"High",
+        checklist:["Check CHANGELOG.txt for exact version and known CVEs","Test /administrator or /user/login for weak credentials","Check sites/default/settings.php exposure"],
+        dorks:["inurl:administrator","intitle:\"CHANGELOG.txt\"","inurl:sites/default"] },
+      { title:"Laravel", tags:["Framework","Secrets"], why:"Laravel apps left in debug mode or with an exposed .env commonly leak app keys and database credentials.",
+        indicators:["APP_KEY","laravel_session","Whoops"], priority:"High", confidence:"Medium",
+        checklist:["Check for an exposed .env with APP_KEY and database credentials","Check whether APP_DEBUG is left enabled in production","Test storage/logs/laravel.log accessibility"],
+        dorks:["filetype:env intext:\"APP_KEY\"","intext:\"laravel_session\"","intitle:\"Whoops\""] },
+      { title:"Django", tags:["Framework"], why:"Django apps left in debug mode expose settings, installed apps, and stack traces.",
+        indicators:["DEBUG","csrftoken"], priority:"High", confidence:"Medium",
+        checklist:["Check for the Django debug error page by requesting a broken URL","Review exposed settings for SECRET_KEY leakage","Check /admin/ for the default Django admin login"],
+        dorks:["intext:\"DisallowedHost\"","intext:\"csrftoken\""] },
+      { title:"Next.js", tags:["Framework"], why:"Next.js apps can expose build manifests and internal API routes under _next.",
+        indicators:["_next","__NEXT_DATA__"], priority:"Medium", confidence:"Medium",
+        checklist:["Check _next static paths for build manifests revealing route structure","Test /api/ routes defined under the app or pages directory directly","Check for server-only environment variables leaked into client bundles"],
+        dorks:["inurl:_next/static","filetype:js intext:\"__NEXT_DATA__\""] },
+      { title:"Magento", tags:["E-commerce"], why:"Magento stores have a known pattern of exposed admin, API, and config endpoints.",
+        indicators:["downloader","rest/V1"], priority:"Medium", confidence:"Medium",
+        checklist:["Check /downloader/ for exposed installer access","Test /rest/V1/ API routes for unauthenticated data exposure","Check the admin path for its default location and rate limiting"],
+        dorks:["inurl:downloader","inurl:rest/V1"] }
+    ]}
+  ];
+
+  const ICONS = {
+    chevron:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4,4 12,12 4,20"/><line x1="16" y1="4" x2="16" y2="20"/></svg>',
+    folder:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>',
+    key:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="4"/><line x1="12" y1="12" x2="21" y2="12"/><line x1="17" y1="12" x2="17" y2="16"/><line x1="20" y1="12" x2="20" y2="15"/></svg>',
+    lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    exchange:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="3,7 21,7"/><polyline points="17,3 21,7 17,11"/><polyline points="21,17 3,17"/><polyline points="7,13 3,17 7,21"/></svg>',
+    arrow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="18" y2="12"/><polyline points="12,6 18,12 12,18"/></svg>',
+    layers:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="12,3 21,8 12,13 3,8"/><polyline points="3,14 12,19 21,14"/></svg>',
+    brackets:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3c-2 0-3 1-3 3v4c0 1-1 2-2 2 1 0 2 1 2 2v4c0 2 1 3 3 3"/><path d="M15 3c2 0 3 1 3 3v4c0 1 1 2 2 2-1 0-2 1-2 2v4c0 2-1 3-3 3"/></svg>',
+    droplet:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L17 12 A5 5 0 1 1 7 12 Z"/></svg>',
+    triangle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 22 20H2z"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="12" y1="17" x2="12" y2="17.01"/></svg>',
+    window:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>',
+    cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>',
+    cpu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="1"/><line x1="7" y1="2" x2="7" y2="5"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="17" y1="2" x2="17" y2="5"/><line x1="7" y1="19" x2="7" y2="22"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="17" y1="19" x2="17" y2="22"/><line x1="2" y1="7" x2="5" y2="7"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="2" y1="17" x2="5" y2="17"/><line x1="19" y1="7" x2="22" y2="7"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="19" y1="17" x2="22" y2="17"/></svg>'
+  };
+
+  const ENGINES = { google:"https://www.google.com/search?q=", bing:"https://www.bing.com/search?q=", duckduckgo:"https://duckduckgo.com/?q=" };
+
+  /* ======================= STATE ======================= */
+  const state = { engine:"google", maxTabs:6, groupVisible:{}, activeTech:new Set(), favorites:new Set(), favoritesOnly:false, storageAvailable:false };
+  DATA.forEach(g => state.groupVisible[g.key] = true);
+  let CUSTOM_CATS = [];
+  const CARD_REFS = [];   // {group,cat,cardEl,checkedItems:Set}
+  const GROUP_REFS = [];  // {group,sectionEl,gridEl,isTech}
+
+  /* ======================= STORAGE ======================= */
+  async function loadStorage(){
+    if(typeof window.storage === "undefined"){ state.storageAvailable = false; return; }
+    try{
+      await window.storage.set("crawlspace:ping", "1", false);
+      state.storageAvailable = true;
+    }catch(e){ state.storageAvailable = false; return; }
+    try{
+      const fav = await window.storage.get("crawlspace:favorites", false);
+      if(fav && fav.value){ JSON.parse(fav.value).forEach(id => state.favorites.add(id)); }
+    }catch(e){}
+    try{
+      const dom = await window.storage.get("crawlspace:last-domain", false);
+      if(dom && dom.value){ document.getElementById("domainInput").value = dom.value; }
+    }catch(e){}
+    try{
+      const custom = await window.storage.get("crawlspace:custom-categories", false);
+      if(custom && custom.value){ CUSTOM_CATS = JSON.parse(custom.value); }
+    }catch(e){}
+  }
+  function safeStorageSet(key, value){
+    if(!state.storageAvailable) return;
+    try{
+      const p = window.storage.set(key, value, false);
+      if(p && typeof p.catch === "function") p.catch(() => {});
+    }catch(e){}
+  }
+  function saveFavorites(){ safeStorageSet("crawlspace:favorites", JSON.stringify(Array.from(state.favorites))); }
+  function saveLastDomain(v){ safeStorageSet("crawlspace:last-domain", v); }
+  function saveCustomCats(){ safeStorageSet("crawlspace:custom-categories", JSON.stringify(CUSTOM_CATS)); }
+
+  /* ======================= CORE: scope validation + query building ======================= */
+  function sanitizeScope(raw){
+    let s = (raw || "").trim();
+    if(!s) return null;
+    s = s.replace(/^https?:\/\//i, "");
+    s = s.replace(/^www\./i, "");
+    s = s.split("?")[0].split("#")[0];
+    s = s.replace(/\/+$/, "");
+    if(!/^[a-zA-Z0-9.\-\/]+$/.test(s)) return null;
+    if(!s.includes(".")) return null;
+    return s;
+  }
+  function currentScope(){ return sanitizeScope(document.getElementById("domainInput").value); }
+
+  function flagMissingScope(){
+    const row = document.getElementById("consoleRow");
+    row.classList.add("input-error");
+    document.getElementById("domainInput").focus();
+    setTimeout(() => row.classList.remove("input-error"), 900);
+  }
+
+  function buildFullQuery(template, scope, raw){
+    if(raw){
+      const bareDomain = scope.split("/")[0];
+      return template.split("{d}").join(bareDomain);
+    }
+    const parts = scope.split("/");
+    const domain = parts[0];
+    const path = parts.slice(1).join("/");
+    let q = "site:" + domain;
+    if(path) q += " inurl:" + path;
+    q += " " + template;
+    return q;
+  }
+
+  function buildUrl(query){ return ENGINES[state.engine] + encodeURIComponent(query); }
+
+  function openQueries(templates, raw, feedbackEl){
+    const scope = currentScope();
+    if(!scope){ flagMissingScope(); return; }
+    const max = state.maxTabs;
+    const toOpen = templates.slice(0, max);
+    toOpen.forEach(t => window.open(buildUrl(buildFullQuery(t, scope, raw)), "_blank", "noopener"));
+    if(feedbackEl){
+      const msg = templates.length > max ? ("Opened " + toOpen.length + " of " + templates.length + " — raise max tabs or Copy for the rest") : ("Opened " + toOpen.length);
+      showFeedback(feedbackEl, msg);
+    }
+  }
+
+  function copyQueries(templates, raw, feedbackEl){
+    const scope = currentScope();
+    if(!scope){ flagMissingScope(); return; }
+    const text = templates.map(t => buildFullQuery(t, scope, raw)).join("\n");
+    navigator.clipboard.writeText(text).then(
+      () => showFeedback(feedbackEl, "Copied " + templates.length + " \u2713"),
+      () => showFeedback(feedbackEl, "Copy failed — select manually")
+    );
+  }
+
+  function showFeedback(el, msg){
+    if(!el) return;
+    el.textContent = msg;
+    el.style.opacity = "1";
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.opacity = "0"; }, 1800);
+  }
+
+  function slug(str){ return str.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""); }
+
+  /* ======================= RENDER ======================= */
+  function render(){
+    const root = document.getElementById("groupsRoot");
+    let totalCats = 0, totalDorks = 0;
+
+    const allGroups = DATA.concat(CUSTOM_CATS.length ? [{ key:"custom", title:"Custom Categories", note:"Your own testing candidates for this scope.", icon:"folder", categories:CUSTOM_CATS, isCustom:true }] : [{ key:"custom", title:"Custom Categories", note:"Your own testing candidates for this scope.", icon:"folder", categories:[], isCustom:true }]);
+
+    allGroups.forEach((group, gi) => {
+      totalCats += group.categories.length;
+      group.categories.forEach(c => totalDorks += c.dorks.length);
+
+      const section = document.createElement("section");
+      section.className = "group";
+      section.id = "group-" + group.key;
+
+      const head = document.createElement("div");
+      head.className = "group-head";
+      const idxSpan = document.createElement("span"); idxSpan.className = "group-index"; idxSpan.textContent = String(gi + 1).padStart(2, "0");
+      const iconSpan = document.createElement("span"); iconSpan.className = "group-icon"; iconSpan.innerHTML = ICONS[group.icon] || "";
+      const titleEl = document.createElement("h2"); titleEl.className = "group-title"; titleEl.textContent = group.title;
+      const noteEl = document.createElement("span"); noteEl.className = "group-note"; noteEl.textContent = group.note;
+      head.appendChild(idxSpan); head.appendChild(iconSpan); head.appendChild(titleEl); head.appendChild(noteEl);
+
+      if(!group.isCustom){
+        const actions = document.createElement("div");
+        actions.className = "group-actions";
+        const runBtn = document.createElement("button"); runBtn.type = "button"; runBtn.textContent = "Run group";
+        const copyBtn = document.createElement("button"); copyBtn.type = "button"; copyBtn.textContent = "Copy group";
+        const fb = document.createElement("span"); fb.className = "group-feedback";
+        runBtn.addEventListener("click", () => {
+          const t = visibleTemplatesForGroup(group);
+          openQueries(t.templates, t.raw, fb);
+        });
+        copyBtn.addEventListener("click", () => {
+          const t = visibleTemplatesForGroup(group);
+          copyQueries(t.templates, t.raw, fb);
+        });
+        actions.appendChild(runBtn); actions.appendChild(copyBtn); actions.appendChild(fb);
+        head.appendChild(actions);
+      }
+
+      section.appendChild(head);
+
+      if(group.key === "tech"){
+        const techRow = document.createElement("div");
+        techRow.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;";
+        const label = document.createElement("span"); label.className = "meta-line"; label.style.marginRight = "6px"; label.textContent = "Select:";
+        techRow.appendChild(label);
+        group.categories.forEach(cat => {
+          const id = slug(cat.title);
+          const pill = document.createElement("button");
+          pill.type = "button"; pill.className = "pill-btn"; pill.textContent = cat.title;
+          pill.addEventListener("click", () => {
+            if(state.activeTech.has(id)){ state.activeTech.delete(id); pill.classList.remove("active"); }
+            else { state.activeTech.add(id); pill.classList.add("active"); }
+            refreshVisibility();
+          });
+          techRow.appendChild(pill);
+        });
+        section.appendChild(techRow);
+      }
+
+      const grid = document.createElement("div");
+      grid.className = "card-grid";
+
+      if(group.isCustom){
+        const addCard = document.createElement("button");
+        addCard.type = "button"; addCard.className = "add-card"; addCard.textContent = "+ Add custom category";
+        addCard.addEventListener("click", () => showCustomForm(grid, addCard));
+        grid.appendChild(addCard);
+      }
+
+      group.categories.forEach(cat => {
+        cat._id = cat._id || slug(cat.title) + "-" + gi;
+        const card = buildCard(cat, group);
+        grid.appendChild(card);
+        CARD_REFS.push({ group, cat, cardEl:card });
+      });
+
+      section.appendChild(grid);
+      GROUP_REFS.push({ group, sectionEl:section, gridEl:grid });
+      root.appendChild(section);
+    });
+
+    document.getElementById("statsBar").innerHTML =
+      "<b>" + DATA.length + "</b> groups \u00b7 <b>" + totalCats + "</b> categories \u00b7 <b>" + totalDorks + "</b> dork templates \u00b7 3 search engines";
+
+    buildFocusBar();
+  }
+
+  function visibleTemplatesForGroup(group){
+    let templates = [];
+    let raw = false;
+    group.categories.forEach(cat => {
+      if(group.key === "tech" && !state.activeTech.has(slug(cat.title))) return;
+      templates = templates.concat(cat.dorks);
+      if(cat.raw) raw = true;
+    });
+    return { templates, raw };
+  }
+
+  function buildFocusBar(){
+    const bar = document.getElementById("focusBar");
+    bar.innerHTML = "";
+    const label = document.createElement("span"); label.className = "label"; label.textContent = "Focus:";
+    bar.appendChild(label);
+
+    DATA.concat([{ key:"custom", title:"Custom" }]).forEach(g => {
+      if(state.groupVisible[g.key] === undefined) state.groupVisible[g.key] = true;
+      const pill = document.createElement("button");
+      pill.type = "button"; pill.className = "pill-btn active"; pill.textContent = g.title;
+      pill.addEventListener("click", () => {
+        state.groupVisible[g.key] = !state.groupVisible[g.key];
+        pill.classList.toggle("active", state.groupVisible[g.key]);
+        refreshVisibility();
+      });
+      bar.appendChild(pill);
+    });
+
+    const favPill = document.createElement("button");
+    favPill.type = "button"; favPill.className = "pill-btn"; favPill.textContent = "\u2605 Favorites only";
+    favPill.addEventListener("click", () => {
+      state.favoritesOnly = !state.favoritesOnly;
+      favPill.classList.toggle("active", state.favoritesOnly);
+      refreshVisibility();
+    });
+    bar.appendChild(favPill);
+
+    const resetPill = document.createElement("button");
+    resetPill.type = "button"; resetPill.className = "pill-btn"; resetPill.textContent = "Reset";
+    resetPill.addEventListener("click", () => {
+      DATA.forEach(g => state.groupVisible[g.key] = true);
+      state.groupVisible["custom"] = true;
+      state.favoritesOnly = false;
+      state.activeTech.clear();
+      bar.querySelectorAll(".pill-btn").forEach(p => { if(p !== resetPill) p.classList.remove("active"); });
+      bar.querySelectorAll(".pill-btn").forEach(p => { if(p !== favPill && p !== resetPill) p.classList.add("active"); });
+      document.querySelectorAll("#groupsRoot .pill-btn").forEach(p => p.classList.remove("active"));
+      refreshVisibility();
+    });
+    bar.appendChild(resetPill);
+  }
+
+  function buildCard(cat, group){
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const headBtn = document.createElement("button");
+    headBtn.className = "card-head"; headBtn.type = "button"; headBtn.setAttribute("aria-expanded", "false");
+
+    const iconSpan = document.createElement("span"); iconSpan.className = "card-icon"; iconSpan.innerHTML = ICONS[group.icon] || "";
+
+    const body = document.createElement("span"); body.className = "card-body";
+    const titleRow = document.createElement("span"); titleRow.className = "card-title-row";
+    const titleEl = document.createElement("span"); titleEl.className = "card-title"; titleEl.textContent = cat.title;
+    titleRow.appendChild(titleEl);
+    (cat.tags || []).forEach(tag => { const t = document.createElement("span"); t.className = "tag-pill"; t.textContent = tag; titleRow.appendChild(t); });
+    body.appendChild(titleRow);
+
+    const descEl = document.createElement("p"); descEl.className = "card-desc"; descEl.textContent = cat.why || ""; body.appendChild(descEl);
+
+    if(cat.priority || cat.confidence){
+      const metaEl = document.createElement("div"); metaEl.className = "meta-line";
+      const pSpan = document.createElement("span"); pSpan.textContent = "Priority: " + (cat.priority || "—");
+      if(cat.priority === "High") pSpan.classList.add("p-high");
+      metaEl.appendChild(pSpan);
+      metaEl.appendChild(document.createTextNode(" \u00b7 Confidence: " + (cat.confidence || "—")));
+      body.appendChild(metaEl);
+    }
+
+    const countEl = document.createElement("div"); countEl.className = "card-count"; countEl.textContent = cat.dorks.length + " templates"; body.appendChild(countEl);
+
+    const side = document.createElement("span"); side.className = "card-side";
+    const favBtn = document.createElement("button");
+    favBtn.type = "button"; favBtn.className = "fav-btn"; favBtn.setAttribute("aria-label", "Toggle favorite");
+    favBtn.textContent = state.favorites.has(cat._id) ? "\u2605" : "\u2606";
+    if(state.favorites.has(cat._id)) favBtn.classList.add("active");
+    favBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if(state.favorites.has(cat._id)){ state.favorites.delete(cat._id); favBtn.classList.remove("active"); favBtn.textContent = "\u2606"; }
+      else { state.favorites.add(cat._id); favBtn.classList.add("active"); favBtn.textContent = "\u2605"; }
+      saveFavorites();
+      refreshVisibility();
+    });
+    side.appendChild(favBtn);
+
+    if(group.isCustom){
+      const rmBtn = document.createElement("button");
+      rmBtn.type = "button"; rmBtn.className = "remove-btn"; rmBtn.setAttribute("aria-label", "Remove category"); rmBtn.textContent = "\u00d7";
+      rmBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        CUSTOM_CATS = CUSTOM_CATS.filter(c => c._id !== cat._id);
+        saveCustomCats();
+        card.remove();
+      });
+      side.appendChild(rmBtn);
+    }
+
+    headBtn.appendChild(iconSpan); headBtn.appendChild(body); headBtn.appendChild(side);
+    const chevWrap = document.createElement("span"); chevWrap.innerHTML = '<svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6,9 12,15 18,9"/></svg>';
+    headBtn.appendChild(chevWrap.firstChild);
+
+    headBtn.addEventListener("click", () => {
+      const expanded = card.classList.toggle("expanded");
+      headBtn.setAttribute("aria-expanded", String(expanded));
+    });
+
+    const panel = document.createElement("div"); panel.className = "card-panel";
+
+    if((cat.indicators || []).length){
+      const l = document.createElement("div"); l.className = "panel-label"; l.textContent = "Common indicators"; panel.appendChild(l);
+      const row = document.createElement("div"); row.className = "indicator-row";
+      cat.indicators.forEach(k => { const c = document.createElement("span"); c.className = "indicator-chip"; c.textContent = k; row.appendChild(c); });
+      panel.appendChild(row);
+    }
+
+    if((cat.checklist || []).length){
+      const l = document.createElement("div"); l.className = "panel-label"; l.textContent = "Testing checklist"; panel.appendChild(l);
+      const ul = document.createElement("ul"); ul.className = "checklist";
+      cat.checklist.forEach((item, i) => {
+        const li = document.createElement("li");
+        const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = cat._id + "-chk-" + i;
+        const span = document.createElement("span"); span.textContent = item;
+        cb.addEventListener("change", () => li.classList.toggle("checked", cb.checked));
+        li.appendChild(cb); li.appendChild(span);
+        ul.appendChild(li);
+      });
+      panel.appendChild(ul);
+    }
+
+    const ql = document.createElement("div"); ql.className = "panel-label"; ql.textContent = "Search queries"; panel.appendChild(ql);
+    const chipList = document.createElement("div"); chipList.className = "chip-list";
+    cat.dorks.forEach(template => {
+      const chip = document.createElement("button");
+      chip.type = "button"; chip.className = "chip";
+      chip.textContent = buildFullQuery(template, "target.com", cat.raw);
+      chip.title = "Run this query";
+      chip.addEventListener("click", (e) => { e.stopPropagation(); openQueries([template], cat.raw, null); });
+      chipList.appendChild(chip);
+    });
+    panel.appendChild(chipList);
+
+    const actions = document.createElement("div"); actions.className = "card-actions";
+    const runBtn = document.createElement("button"); runBtn.type = "button"; runBtn.className = "btn btn-primary"; runBtn.textContent = "Run category";
+    const copyBtn = document.createElement("button"); copyBtn.type = "button"; copyBtn.className = "btn"; copyBtn.textContent = "Copy queries";
+    const fb = document.createElement("span"); fb.className = "btn-feedback";
+    runBtn.addEventListener("click", (e) => { e.stopPropagation(); openQueries(cat.dorks, cat.raw, fb); });
+    copyBtn.addEventListener("click", (e) => { e.stopPropagation(); copyQueries(cat.dorks, cat.raw, fb); });
+    actions.appendChild(runBtn); actions.appendChild(copyBtn); actions.appendChild(fb);
+    panel.appendChild(actions);
+
+    card.appendChild(headBtn); card.appendChild(panel);
+    return card;
+  }
+
+  function showCustomForm(grid, addCard){
+    if(grid.querySelector(".custom-form")) return;
+    const form = document.createElement("div"); form.className = "custom-form";
+    form.innerHTML =
+      '<label for="cf-name">Name</label><input id="cf-name" type="text" placeholder="Payment Endpoints" />' +
+      '<label for="cf-tag">Tag</label><input id="cf-tag" type="text" placeholder="Business Logic" />' +
+      '<label for="cf-why">Why it matters</label><input id="cf-why" type="text" placeholder="Payment and transaction functionality worth reviewing." />' +
+      '<label for="cf-dorks">Search queries (one per line, without site:)</label><textarea id="cf-dorks" placeholder="inurl:pay&#10;inurl:transaction"></textarea>' +
+      '<div class="custom-form-actions"></div>';
+    const actionsDiv = form.querySelector(".custom-form-actions");
+    const saveBtn = document.createElement("button"); saveBtn.type = "button"; saveBtn.className = "btn btn-primary"; saveBtn.textContent = "Add category";
+    const cancelBtn = document.createElement("button"); cancelBtn.type = "button"; cancelBtn.className = "btn"; cancelBtn.textContent = "Cancel";
+    actionsDiv.appendChild(saveBtn); actionsDiv.appendChild(cancelBtn);
+
+    cancelBtn.addEventListener("click", () => form.remove());
+    saveBtn.addEventListener("click", () => {
+      const name = form.querySelector("#cf-name").value.trim();
+      const tag = form.querySelector("#cf-tag").value.trim();
+      const why = form.querySelector("#cf-why").value.trim();
+      const dorksRaw = form.querySelector("#cf-dorks").value.trim();
+      if(!name || !dorksRaw) return;
+      const dorks = dorksRaw.split("\n").map(l => l.trim()).filter(Boolean);
+      const cat = { title:name, tags: tag ? [tag] : ["Custom"], why: why || "User-defined testing candidate.", indicators:[], checklist:[], priority:"Medium", confidence:"Low", dorks, _id: slug(name) + "-custom-" + Date.now() };
+      CUSTOM_CATS.push(cat);
+      saveCustomCats();
+      const card = buildCard(cat, { key:"custom", icon:"folder", isCustom:true });
+      grid.insertBefore(card, form);
+      CARD_REFS.push({ group:{ key:"custom" }, cat, cardEl:card });
+      refreshVisibility();
+      form.remove();
+    });
+
+    grid.insertBefore(form, addCard.nextSibling);
+  }
+
+  function refreshVisibility(){
+    CARD_REFS.forEach(ref => {
+      const g = ref.group, cat = ref.cat;
+      let visible = true;
+      if(g.key === "tech" && !state.activeTech.has(slug(cat.title))) visible = false;
+      if(state.groupVisible[g.key] === false) visible = false;
+      if(state.favoritesOnly && !state.favorites.has(cat._id)) visible = false;
+      ref.cardEl.classList.toggle("hidden", !visible);
+    });
+    GROUP_REFS.forEach(ref => {
+      const g = ref.group;
+      if(state.groupVisible[g.key] === false){ ref.sectionEl.classList.add("hidden"); return; }
+      ref.sectionEl.classList.remove("hidden");
+      const anyVisible = CARD_REFS.some(r => r.group.key === g.key && !r.cardEl.classList.contains("hidden"));
+      if(g.key === "tech"){
+        let placeholder = ref.gridEl.parentElement.querySelector(".tech-placeholder");
+        if(!anyVisible){
+          if(!placeholder){ placeholder = document.createElement("div"); placeholder.className = "tech-placeholder"; placeholder.textContent = "Select a technology above to include framework-specific candidates."; ref.gridEl.after(placeholder); }
+          ref.gridEl.classList.add("hidden");
+        } else {
+          ref.gridEl.classList.remove("hidden");
+          if(placeholder) placeholder.remove();
+        }
+      } else if(g.isCustom){
+        // always show (has the add-card tile)
+      } else if(!anyVisible){
+        ref.sectionEl.classList.add("hidden");
+      }
+    });
+  }
+
+  /* ======================= EXPORT ======================= */
+  function gatherVisibleData(){
+    const scope = currentScope() || "unspecified-scope";
+    const rows = [];
+    CARD_REFS.forEach(ref => {
+      if(ref.cardEl.classList.contains("hidden")) return;
+      const cat = ref.cat, g = ref.group;
+      rows.push({
+        group: g.title || (DATA.find(d => d.key === g.key) || {}).title || "Custom",
+        title: cat.title,
+        tags: (cat.tags || []).join("; "),
+        priority: cat.priority || "",
+        confidence: cat.confidence || "",
+        why: cat.why || "",
+        indicators: (cat.indicators || []).join("; "),
+        checklist: (cat.checklist || []).join(" | "),
+        queries: cat.dorks.map(t => buildFullQuery(t, scope, cat.raw)).join(" | ")
+      });
+    });
+    return { scope, rows };
+  }
+
+  function download(filename, content, mime){
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportData(format, feedbackEl){
+    const { scope, rows } = gatherVisibleData();
+    if(!rows.length){ showFeedback(feedbackEl, "Nothing visible to export"); return; }
+    const stamp = new Date().toISOString().slice(0, 10);
+    const base = "crawlspace-" + scope.replace(/[^a-z0-9.\-]+/gi, "_") + "-" + stamp;
+
+    if(format === "json"){
+      download(base + ".json", JSON.stringify({ target: scope, generated: stamp, candidates: rows }, null, 2), "application/json");
+    } else if(format === "csv"){
+      const headers = ["group","title","tags","priority","confidence","why","indicators","checklist","queries"];
+      const esc = v => '"' + String(v).replace(/"/g, '""') + '"';
+      const lines = [headers.join(",")].concat(rows.map(r => headers.map(h => esc(r[h])).join(",")));
+      download(base + ".csv", lines.join("\n"), "text/csv");
+    } else if(format === "md"){
+      let md = "# Crawlspace Attack Surface Report\n\nTarget: " + scope + "\nGenerated: " + stamp + "\n\n";
+      const byGroup = {};
+      rows.forEach(r => { (byGroup[r.group] = byGroup[r.group] || []).push(r); });
+      Object.keys(byGroup).forEach(gname => {
+        md += "## " + gname + "\n\n";
+        const high = byGroup[gname].filter(r => r.priority === "High");
+        const rest = byGroup[gname].filter(r => r.priority !== "High");
+        if(high.length){ md += "**High priority**\n\n"; high.forEach(r => md += "- " + r.title + " (" + r.tags + ")\n"); md += "\n"; }
+        if(rest.length){ md += "**Other candidates**\n\n"; rest.forEach(r => md += "- " + r.title + " (" + r.tags + ")\n"); md += "\n"; }
+        byGroup[gname].forEach(r => {
+          md += "### " + r.title + "\n\n";
+          md += "- Tags: " + r.tags + "\n";
+          md += "- Priority: " + r.priority + " | Confidence: " + r.confidence + "\n";
+          md += "- Why: " + r.why + "\n";
+          if(r.indicators) md += "- Indicators: " + r.indicators + "\n";
+          if(r.checklist) md += "- Checklist: " + r.checklist + "\n";
+          md += "- Queries: " + r.queries + "\n\n";
+        });
+      });
+      md += "\n---\nCandidate discovery only. Every item requires manual, authorized validation. Not a confirmed vulnerability list.\n";
+      download(base + ".md", md, "text/markdown");
+    } else if(format === "txt"){
+      let txt = "CRAWLSPACE ATTACK SURFACE REPORT\nTarget: " + scope + "\nGenerated: " + stamp + "\n\n";
+      rows.forEach(r => {
+        txt += "[" + r.priority.toUpperCase() + "] " + r.title + " (" + r.tags + ")\n";
+        txt += "Why: " + r.why + "\n";
+        txt += "Queries: " + r.queries + "\n\n";
+      });
+      download(base + ".txt", txt, "text/plain");
+    }
+    showFeedback(feedbackEl, "Exported " + rows.length + " candidates");
+  }
+
+  /* ======================= WIRE UP ======================= */
+  function wireEvents(){
+    document.getElementById("engineToggle").addEventListener("click", (e) => {
+      const btn = e.target.closest(".pill-btn");
+      if(!btn) return;
+      document.querySelectorAll("#engineToggle .pill-btn").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      state.engine = btn.dataset.engine;
+    });
+
+    const maxTabsInput = document.getElementById("maxTabsInput");
+    maxTabsInput.addEventListener("input", () => {
+      const v = parseInt(maxTabsInput.value, 10);
+      state.maxTabs = (isNaN(v) || v < 1) ? 1 : Math.min(v, 15);
+    });
+
+    const domainInput = document.getElementById("domainInput");
+    let saveTimer;
+    domainInput.addEventListener("input", () => {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => saveLastDomain(domainInput.value), 700);
+    });
+    domainInput.addEventListener("keydown", (e) => { if(e.key === "Enter") e.preventDefault(); });
+
+    document.getElementById("exportBar").addEventListener("click", (e) => {
+      const btn = e.target.closest(".export-btn");
+      if(!btn) return;
+      exportData(btn.dataset.format, document.getElementById("exportFeedback"));
+    });
+  }
+
+  /* ======================= INIT ======================= */
+  (async function init(){
+    await loadStorage();
+    render();
+    wireEvents();
+    refreshVisibility();
+  })();
+
+})();
+</script>
+</body>
+</html>
