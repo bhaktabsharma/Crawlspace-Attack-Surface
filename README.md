@@ -4,7 +4,7 @@
 
 Crawlspace takes a target you're already authorized to test and turns it into a categorized list of *testing candidates* — the forms, parameters, and functionality worth checking, the vulnerability classes that fit each one, a manual testing checklist, and pre-built search-engine queries to go find real instances on the live site.
 
-🔗 **Live tool:** [bhaktabsharma.github.io/Attack-Surface-Candidates-Discovery](https://bhaktabsharma.github.io/Crawlspace-Attack-Surface/)
+🔗 **Live tool:** [bhaktabsharma.github.io/Crawlspace-Attack-Surface](https://bhaktabsharma.github.io/Crawlspace-Attack-Surface/)
 
 ![Crawlspace overview](./screenshot-overview.png)
 
