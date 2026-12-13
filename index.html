@@ -84,7 +84,7 @@
   .group-feedback{font-family:var(--mono); font-size:10.5px; color:var(--accent); opacity:0; transition:opacity 0.2s ease;}
   .tech-placeholder{font-size:13px; color:var(--text-faint); font-family:var(--mono); padding:20px 0;}
 
-  .card-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px;}
+  .card-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px; align-items:start;}
 
   .card{border:1px solid var(--border); background:var(--surface); border-radius:var(--radius); transition:border-color 0.15s ease, background 0.15s ease;}
   .card:hover{border-color:var(--border-hover); background:var(--surface-hover);}
@@ -773,13 +773,19 @@
     const label = document.createElement("span"); label.className = "label"; label.textContent = "Focus:";
     bar.appendChild(label);
 
-    DATA.concat([{ key:"custom", title:"Custom" }]).forEach(g => {
+    const allGroups = DATA.concat([{ key:"custom", title:"Custom" }]);
+    allGroups.forEach(g => {
       if(state.groupVisible[g.key] === undefined) state.groupVisible[g.key] = true;
       const pill = document.createElement("button");
       pill.type = "button"; pill.className = "pill-btn active"; pill.textContent = g.title;
+      pill.dataset.groupKey = g.key;
       pill.addEventListener("click", () => {
-        state.groupVisible[g.key] = !state.groupVisible[g.key];
-        pill.classList.toggle("active", state.groupVisible[g.key]);
+        const visibleKeys = allGroups.filter(x => state.groupVisible[x.key]).map(x => x.key);
+        const isOnlyThis = visibleKeys.length === 1 && visibleKeys[0] === g.key;
+        allGroups.forEach(x => { state.groupVisible[x.key] = isOnlyThis ? true : (x.key === g.key); });
+        bar.querySelectorAll(".pill-btn[data-group-key]").forEach(p => {
+          p.classList.toggle("active", !!state.groupVisible[p.dataset.groupKey]);
+        });
         refreshVisibility();
       });
       bar.appendChild(pill);
@@ -901,7 +907,9 @@
     cat.dorks.forEach(template => {
       const chip = document.createElement("button");
       chip.type = "button"; chip.className = "chip";
-      chip.textContent = buildFullQuery(template, "target.com", cat.raw);
+      chip.dataset.template = template;
+      chip.dataset.raw = cat.raw ? "1" : "0";
+      chip.textContent = buildFullQuery(template, currentScope() || "target.com", cat.raw);
       chip.title = "Run this query";
       chip.addEventListener("click", (e) => { e.stopPropagation(); openQueries([template], cat.raw, null); });
       chipList.appendChild(chip);
@@ -1081,9 +1089,16 @@
       state.maxTabs = (isNaN(v) || v < 1) ? 1 : Math.min(v, 15);
     });
 
+    function updateAllQueryChips(){
+      const scope = currentScope() || "target.com";
+      document.querySelectorAll(".chip[data-template]").forEach(chip => {
+        chip.textContent = buildFullQuery(chip.dataset.template, scope, chip.dataset.raw === "1");
+      });
+    }
     const domainInput = document.getElementById("domainInput");
     let saveTimer;
     domainInput.addEventListener("input", () => {
+      updateAllQueryChips();
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => saveLastDomain(domainInput.value), 700);
     });
