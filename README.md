@@ -118,8 +118,8 @@ It's built for:
 Crawlspace is a single static HTML file — no build step, no dependencies, no server.
 
 ```bash
-git clone https://github.com/bhaktabsharma/Attack-Surface-Candidates-Discovery.git
-cd Attack-Surface-Candidates-Discovery
+git clone https://github.com/bhaktabsharma/Crawlspace-Attack-Surface.git
+cd Crawlspace-Attack-Surface
 # open the HTML file directly in a browser, or serve it:
 python3 -m http.server 8000
 ```
