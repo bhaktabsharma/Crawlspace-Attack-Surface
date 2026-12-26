@@ -109,9 +109,8 @@ It's built for:
 
 ## Data & privacy
 
-- Crawlspace never sends your target, your queries, or your custom categories anywhere. Every query is built in your browser and opened directly against the search engine you pick.
-- Favorites, your last-used scope, and custom categories are saved locally so they carry over between visits.
-- **Known limitation on the live GitHub Pages deployment:** the saved-state feature currently depends on a storage API that's only available when this tool runs inside certain hosted environments. On the plain GitHub Pages URL, favorites/custom categories/last scope will **not** persist across a page reload — they only last for your current tab session. If you want real persistence on the live site, swap that storage layer for the browser's own `localStorage`, which works normally on a standalone static site; it just needs to be enabled in the code for this deployment.
+- Crawlspace never sends your target, your queries, or your custom categories anywhere. Every query is built in your browser and opened directly against the search engine you pick, enforced by `connect-src 'self'`.
+- Favorites, your last-used scope, and custom categories are saved locally in `localStorage` so they carry over between visits on GitHub Pages and local servers.
 
 ## Running it locally / self-hosting
 
@@ -135,6 +134,16 @@ Crawlspace only builds search-engine queries — it doesn't scan or touch a targ
 - A lab or intentionally vulnerable target you control
 
 Nothing this tool surfaces is a confirmed vulnerability. Every candidate needs manual, authorized validation before you report it.
+
+### ☕ Support This Project
+
+If you find this project useful, consider supporting its development. Support is optional and helps maintain the project and create more free open-source cybersecurity and developer tools.
+
+[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://www.buymeacoffee.com/bhaktabsharma)
+
+[Buy me a coffee](https://www.buymeacoffee.com/bhaktabsharma)
+
+[![GitHub Sponsors](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/bhaktabsharma)
 
 ## License
 

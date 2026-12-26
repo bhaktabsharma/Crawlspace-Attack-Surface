@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
 <title>Crawlspace — Attack Surface Intelligence</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -567,31 +568,53 @@
   const GROUP_REFS = [];  // {group,sectionEl,gridEl,isTech}
 
   /* ======================= STORAGE ======================= */
+  const storageAdapter = {
+    async get(key) {
+      if (typeof window.storage !== "undefined") {
+        try {
+          const r = await window.storage.get(key, false);
+          if (r && r.value !== undefined) return r.value;
+        } catch (e) {}
+      }
+      try {
+        return window.localStorage.getItem(key);
+      } catch (e) {
+        return null;
+      }
+    },
+    async set(key, value) {
+      if (typeof window.storage !== "undefined") {
+        try { await window.storage.set(key, value, false); } catch (e) {}
+      }
+      try {
+        window.localStorage.setItem(key, value);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+  };
+
   async function loadStorage(){
-    if(typeof window.storage === "undefined"){ state.storageAvailable = false; return; }
+    const ok = await storageAdapter.set("crawlspace:ping", "1");
+    state.storageAvailable = ok;
+    if(!ok) return;
     try{
-      await window.storage.set("crawlspace:ping", "1", false);
-      state.storageAvailable = true;
-    }catch(e){ state.storageAvailable = false; return; }
-    try{
-      const fav = await window.storage.get("crawlspace:favorites", false);
-      if(fav && fav.value){ JSON.parse(fav.value).forEach(id => state.favorites.add(id)); }
+      const fav = await storageAdapter.get("crawlspace:favorites");
+      if(fav){ JSON.parse(fav).forEach(id => state.favorites.add(id)); }
     }catch(e){}
     try{
-      const dom = await window.storage.get("crawlspace:last-domain", false);
-      if(dom && dom.value){ document.getElementById("domainInput").value = dom.value; }
+      const dom = await storageAdapter.get("crawlspace:last-domain");
+      if(dom){ document.getElementById("domainInput").value = dom; }
     }catch(e){}
     try{
-      const custom = await window.storage.get("crawlspace:custom-categories", false);
-      if(custom && custom.value){ CUSTOM_CATS = JSON.parse(custom.value); }
+      const custom = await storageAdapter.get("crawlspace:custom-categories");
+      if(custom){ CUSTOM_CATS = JSON.parse(custom); }
     }catch(e){}
   }
   function safeStorageSet(key, value){
     if(!state.storageAvailable) return;
-    try{
-      const p = window.storage.set(key, value, false);
-      if(p && typeof p.catch === "function") p.catch(() => {});
-    }catch(e){}
+    storageAdapter.set(key, value).catch(() => {});
   }
   function saveFavorites(){ safeStorageSet("crawlspace:favorites", JSON.stringify(Array.from(state.favorites))); }
   function saveLastDomain(v){ safeStorageSet("crawlspace:last-domain", v); }
@@ -1121,6 +1144,5 @@
 
 })();
 </script>
-<script defer src="arsenal-ai.js" data-tool="crawlspace"></script>
 </body>
 </html>
